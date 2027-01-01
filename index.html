@@ -29,13 +29,13 @@
   </footer>
 
   <script>
-    const URL = "./"; // folder where model.json is stored
+    const MODEL_URL = "./"; // folder where model.json is stored
     let model, maxPredictions;
 
     async function init() {
       document.getElementById("loading").classList.remove("hidden");
-      const modelURL = URL + "model.json";
-      const metadataURL = URL + "metadata.json";
+      const modelURL = MODEL_URL + "model.json";
+      const metadataURL = MODEL_URL + "metadata.json";
       model = await tmImage.load(modelURL, metadataURL);
       maxPredictions = model.getTotalClasses();
       document.getElementById("loading").classList.add("hidden");
@@ -48,8 +48,13 @@
       document.getElementById("preview").innerHTML = "";
       document.getElementById("preview").appendChild(image);
 
-      await init();
-      const prediction = await model.predict(image);
+      await new Promise((resolve, reject) => {
+  image.onload = resolve;
+  image.onerror = reject;
+});
+
+await init();
+const prediction = await model.predict(image);
       document.getElementById("result").innerHTML = prediction
         .map(p => `<strong>${p.className}</strong>: ${(p.probability * 100).toFixed(2)}%`)
         .join("<br>");
