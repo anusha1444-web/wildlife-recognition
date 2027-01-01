@@ -1,66 +1,705 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
-  <title>Wildlife Species Recognition</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image"></script>
-</head>
-<body>
-  <div class="container">
-    <h1>🦁 Wildlife Species Recognition</h1>
-    <p>Upload an image to identify the species. This project supports <strong>SDG 15: Life on Land</strong>.</p>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <input type="file" id="upload" accept="image/*" />
-    <div id="preview"></div>
+  <title>Wildlife Species Recognition AI</title>
 
-    <!-- Loading animation -->
-    <div id="loading" class="hidden">
-      <div class="loader"></div>
-      <p>Loading model... please wait</p>
-    </div>
+  <!-- TensorFlow.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
 
-    <div id="result"></div>
-  </div>
+  <!-- Google Teachable Machine -->
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
 
-  <footer>
-    <p>Created by Sudhakar | Class XII CBSE AI Capstone Project</p>
-  </footer>
+  <style>
 
-  <script>
-    const MODEL_URL = "./"; // folder where model.json is stored
-    let model, maxPredictions;
-
-    async function init() {
-      document.getElementById("loading").classList.remove("hidden");
-      const modelURL = MODEL_URL + "model.json";
-      const metadataURL = MODEL_URL + "metadata.json";
-      model = await tmImage.load(modelURL, metadataURL);
-      maxPredictions = model.getTotalClasses();
-      document.getElementById("loading").classList.add("hidden");
+    * {
+      box-sizing: border-box;
     }
 
-    document.getElementById("upload").addEventListener("change", async function(event) {
-      const image = document.createElement("img");
-      image.src = URL.createObjectURL(event.target.files[0]);
-      image.classList.add("preview-img");
-      document.getElementById("preview").innerHTML = "";
-      document.getElementById("preview").appendChild(image);
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #d4fc79, #96e6a1);
+      margin: 0;
+      padding: 20px;
+      min-height: 100vh;
+      text-align: center;
+      color: #1b4332;
+    }
 
-      await new Promise((resolve, reject) => {
-  image.onload = resolve;
-  image.onerror = reject;
-});
+    .container {
+      background: white;
+      max-width: 750px;
+      margin: 40px auto;
+      padding: 35px;
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    }
 
-await init();
-const prediction = await model.predict(image);
-      document.getElementById("result").innerHTML = prediction
-        .map(p => `<strong>${p.className}</strong>: ${(p.probability * 100).toFixed(2)}%`)
-        .join("<br>");
-    });
+    h1 {
+      color: #1b5e20;
+      font-size: 32px;
+      margin-bottom: 15px;
+    }
+
+    h2 {
+      color: #2e7d32;
+    }
+
+    p {
+      line-height: 1.7;
+      color: #355e3b;
+    }
+
+    .subtitle {
+      font-size: 17px;
+      margin-bottom: 25px;
+    }
+
+    .upload-box {
+      background: #f1f8e9;
+      border: 2px dashed #4caf50;
+      border-radius: 15px;
+      padding: 25px;
+      margin-top: 25px;
+    }
+
+    input[type="file"] {
+      margin-top: 15px;
+      max-width: 100%;
+      cursor: pointer;
+    }
+
+    .preview-img {
+      display: block;
+      max-width: 100%;
+      max-height: 350px;
+      margin: 25px auto;
+      border-radius: 15px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .loader {
+      border: 6px solid #e0e0e0;
+      border-top: 6px solid #2e7d32;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      margin: 20px auto;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% {
+        transform: rotate(0deg);
+      }
+
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    #result {
+      margin-top: 25px;
+      text-align: left;
+    }
+
+    .prediction-card {
+      background: #f1f8e9;
+      padding: 20px;
+      border-radius: 12px;
+      margin-top: 20px;
+    }
+
+    .prediction-item {
+      margin-bottom: 18px;
+    }
+
+    .prediction-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    .progress-container {
+      width: 100%;
+      background: #dcedc8;
+      height: 12px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #43a047, #81c784);
+      border-radius: 10px;
+      transition: width 0.4s ease;
+    }
+
+    .species-info {
+      background: #e8f5e9;
+      padding: 20px;
+      border-left: 5px solid #2e7d32;
+      border-radius: 10px;
+      margin-top: 25px;
+    }
+
+    .sdg-section {
+      margin-top: 35px;
+      padding: 20px;
+      background: #e3f2fd;
+      border-radius: 12px;
+    }
+
+    .sdg-section h2 {
+      color: #1565c0;
+    }
+
+    .error {
+      color: #b71c1c;
+      background: #ffebee;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 600px) {
+
+      body {
+        padding: 10px;
+      }
+
+      .container {
+        padding: 20px;
+        margin: 15px auto;
+      }
+
+      h1 {
+        font-size: 25px;
+      }
+
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+  <main class="container">
+
+    <h1>🦁 Wildlife Species Recognition AI</h1>
+
+    <p class="subtitle">
+      Discover wildlife using Artificial Intelligence.
+      Upload an animal photograph and let AI identify its species!
+    </p>
+
+    <div class="upload-box">
+
+      <h2>📸 Upload Wildlife Image</h2>
+
+      <p>
+        Select a photograph of a Tiger, Elephant,
+        Deer or Peacock.
+      </p>
+
+      <input
+        type="file"
+        id="upload"
+        accept="image/*"
+        aria-label="Upload an animal image"
+      >
+
+    </div>
+
+    <!-- Image Preview -->
+
+    <div id="preview"></div>
+
+    <!-- Loading Animation -->
+
+    <div id="loading" class="hidden" role="status">
+
+      <div class="loader"></div>
+
+      <p id="loadingText">
+        Loading AI model...
+      </p>
+
+    </div>
+
+    <!-- Prediction Results -->
+
+    <div id="result" aria-live="polite"></div>
+
+    <!-- SDG Section -->
+
+    <section class="sdg-section">
+
+      <h2>🌍 Supporting SDG 15: Life on Land</h2>
+
+      <p>
+        Protecting biodiversity is essential for maintaining
+        healthy ecosystems.
+      </p>
+
+      <p>
+        This AI-powered wildlife recognition system promotes
+        awareness about animal species and the importance
+        of wildlife conservation.
+      </p>
+
+    </section>
+
+  </main>
+
+  <script>
+
+    // Location of Teachable Machine model files
+
+    const MODEL_URL = "./";
+
+    let model = null;
+
+    let modelPromise = null;
+
+    let requestId = 0;
+
+    // Wildlife conservation information
+
+    const speciesInfo = {
+
+      "Tiger": {
+        title: "🐅 Tiger",
+        description:
+          "Tigers are endangered big cats. Habitat loss, poaching and human-wildlife conflict threaten their survival."
+      },
+
+      "Elephant": {
+        title: "🐘 Elephant",
+        description:
+          "Elephants play an important role in maintaining ecosystems. Habitat loss and human-elephant conflict threaten their populations."
+      },
+
+      "Deer": {
+        title: "🦌 Deer",
+        description:
+          "Deer are important herbivores in many ecosystems. Different deer species face different conservation challenges."
+      },
+
+      "Peacock": {
+        title: "🦚 Peacock",
+        description:
+          "The Indian peafowl is India's national bird. Protecting natural habitats helps support wildlife biodiversity."
+      }
+
+    };
+
+    // Get HTML elements
+
+    const uploadInput =
+      document.getElementById("upload");
+
+    const previewDiv =
+      document.getElementById("preview");
+
+    const loadingDiv =
+      document.getElementById("loading");
+
+    const loadingText =
+      document.getElementById("loadingText");
+
+    const resultDiv =
+      document.getElementById("result");
+
+
+    // Load the AI model
+
+    async function loadModel() {
+
+      if (model) {
+        return model;
+      }
+
+      if (!modelPromise) {
+
+        modelPromise = (async function () {
+
+          if (typeof tmImage === "undefined") {
+            throw new Error(
+              "Teachable Machine library could not load. Check your internet connection."
+            );
+          }
+
+          const modelURL =
+            MODEL_URL + "model.json";
+
+          const metadataURL =
+            MODEL_URL + "metadata.json";
+
+          const loadedModel =
+            await tmImage.load(
+              modelURL,
+              metadataURL
+            );
+
+          model = loadedModel;
+
+          return model;
+
+        })();
+
+      }
+
+      try {
+
+        return await modelPromise;
+
+      } catch (error) {
+
+        modelPromise = null;
+
+        throw error;
+
+      }
+
+    }
+
+
+    // Read and load uploaded image
+
+    function loadImage(file) {
+
+      return new Promise((resolve, reject) => {
+
+        const image = new Image();
+
+        const imageURL =
+          window.URL.createObjectURL(file);
+
+        image.onload = function () {
+
+          window.URL.revokeObjectURL(imageURL);
+
+          resolve(image);
+
+        };
+
+        image.onerror = function () {
+
+          window.URL.revokeObjectURL(imageURL);
+
+          reject(
+            new Error("Unable to load the selected image.")
+          );
+
+        };
+
+        image.src = imageURL;
+
+        image.className = "preview-img";
+
+        image.alt = "Uploaded wildlife photograph";
+
+      });
+
+    }
+
+
+    // Create prediction results safely
+
+    function displayPredictions(predictions) {
+
+      resultDiv.innerHTML = "";
+
+      const sortedPredictions =
+        [...predictions].sort(
+          (a, b) => b.probability - a.probability
+        );
+
+      if (sortedPredictions.length === 0) {
+
+        throw new Error(
+          "The model returned no predictions."
+        );
+
+      }
+
+      const heading =
+        document.createElement("h2");
+
+      heading.textContent =
+        "🧠 AI Recognition Results";
+
+      resultDiv.appendChild(heading);
+
+
+      const card =
+        document.createElement("div");
+
+      card.className = "prediction-card";
+
+
+      sortedPredictions.forEach(prediction => {
+
+        const item =
+          document.createElement("div");
+
+        item.className = "prediction-item";
+
+
+        const label =
+          document.createElement("div");
+
+        label.className = "prediction-label";
+
+
+        const name =
+          document.createElement("span");
+
+        name.textContent =
+          prediction.className;
+
+
+        const percentage =
+          document.createElement("span");
+
+        const probability =
+          Math.max(
+            0,
+            Math.min(
+              100,
+              prediction.probability * 100
+            )
+          );
+
+        percentage.textContent =
+          probability.toFixed(2) + "%";
+
+
+        label.appendChild(name);
+
+        label.appendChild(percentage);
+
+
+        const progressContainer =
+          document.createElement("div");
+
+        progressContainer.className =
+          "progress-container";
+
+
+        const progressBar =
+          document.createElement("div");
+
+        progressBar.className =
+          "progress-bar";
+
+        progressBar.style.width =
+          probability + "%";
+
+
+        progressContainer.appendChild(
+          progressBar
+        );
+
+        item.appendChild(label);
+
+        item.appendChild(progressContainer);
+
+        card.appendChild(item);
+
+      });
+
+
+      resultDiv.appendChild(card);
+
+
+      // Find highest prediction
+
+      const topPrediction =
+        sortedPredictions[0];
+
+
+      const topHeading =
+        document.createElement("h2");
+
+      topHeading.textContent =
+        "🏆 Most Likely Species: " +
+        topPrediction.className;
+
+      resultDiv.appendChild(topHeading);
+
+
+      // Display conservation information
+
+      const information =
+        speciesInfo[topPrediction.className];
+
+
+      if (information) {
+
+        const infoCard =
+          document.createElement("div");
+
+        infoCard.className = "species-info";
+
+
+        const infoTitle =
+          document.createElement("h3");
+
+        infoTitle.textContent =
+          information.title;
+
+
+        const infoText =
+          document.createElement("p");
+
+        infoText.textContent =
+          information.description;
+
+
+        infoCard.appendChild(infoTitle);
+
+        infoCard.appendChild(infoText);
+
+        resultDiv.appendChild(infoCard);
+
+      }
+
+
+      const note =
+        document.createElement("p");
+
+      note.textContent =
+        "Note: AI predictions are estimates and may not always be correct. This model only recognizes the species it was trained on.";
+
+      resultDiv.appendChild(note);
+
+    }
+
+
+    // Handle uploaded images
+
+    uploadInput.addEventListener(
+      "change",
+      async function (event) {
+
+        const currentRequest = ++requestId;
+
+        const file = event.target.files[0];
+
+        if (!file) {
+          return;
+        }
+
+        previewDiv.innerHTML = "";
+
+        resultDiv.innerHTML = "";
+
+        if (!file.type.startsWith("image/")) {
+
+          resultDiv.textContent =
+            "Please select a valid image file.";
+
+          return;
+
+        }
+
+        loadingDiv.classList.remove("hidden");
+
+        loadingText.textContent =
+          "Loading image and AI model...";
+
+
+        try {
+
+          // Load uploaded image
+
+          const image =
+            await loadImage(file);
+
+          if (currentRequest !== requestId) {
+            return;
+          }
+
+          previewDiv.appendChild(image);
+
+
+          // Load Teachable Machine model
+
+          const aiModel =
+            await loadModel();
+
+          if (currentRequest !== requestId) {
+            return;
+          }
+
+          loadingText.textContent =
+            "AI is analyzing your image...";
+
+
+          // Run AI prediction
+
+          const predictions =
+            await aiModel.predict(image);
+
+          if (currentRequest !== requestId) {
+            return;
+          }
+
+
+          // Display results
+
+          displayPredictions(predictions);
+
+
+        } catch (error) {
+
+          if (currentRequest !== requestId) {
+            return;
+          }
+
+          console.error(
+            "AI Recognition Error:",
+            error
+          );
+
+          resultDiv.innerHTML = "";
+
+          const errorBox =
+            document.createElement("div");
+
+          errorBox.className = "error";
+
+          errorBox.textContent =
+            "Unable to analyze the image. Please check that model.json, metadata.json and the exported weight files are uploaded correctly to GitHub.";
+
+          resultDiv.appendChild(errorBox);
+
+        } finally {
+
+          if (currentRequest === requestId) {
+
+            loadingDiv.classList.add("hidden");
+
+          }
+
+        }
+
+      }
+    );
+
   </script>
+
 </body>
 </html>
-
-<link rel="stylesheet" href="style.css">
