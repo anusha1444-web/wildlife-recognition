@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Wildlife Species Recognition</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>🦁 Wildlife Species Recognition</h1>
+    <p>Upload an image to identify the species. This project supports <strong>SDG 15: Life on Land</strong>.</p>
+
+    <input type="file" id="upload" accept="image/*" />
+    <div id="preview"></div>
+
+    <!-- Loading animation -->
+    <div id="loading" class="hidden">
+      <div class="loader"></div>
+      <p>Loading model... please wait</p>
+    </div>
+
+    <div id="result"></div>
+  </div>
+
+  <footer>
+    <p>Created by Sudhakar | Class XII CBSE AI Capstone Project</p>
+  </footer>
+
+  <script>
+    const URL = "./"; // folder where model.json is stored
+    let model, maxPredictions;
+
+    async function init() {
+      document.getElementById("loading").classList.remove("hidden");
+      const modelURL = URL + "model.json";
+      const metadataURL = URL + "metadata.json";
+      model = await tmImage.load(modelURL, metadataURL);
+      maxPredictions = model.getTotalClasses();
+      document.getElementById("loading").classList.add("hidden");
+    }
+
+    document.getElementById("upload").addEventListener("change", async function(event) {
+      const image = document.createElement("img");
+      image.src = URL.createObjectURL(event.target.files[0]);
+      image.classList.add("preview-img");
+      document.getElementById("preview").innerHTML = "";
+      document.getElementById("preview").appendChild(image);
+
+      await init();
+      const prediction = await model.predict(image);
+      document.getElementById("result").innerHTML = prediction
+        .map(p => `<strong>${p.className}</strong>: ${(p.probability * 100).toFixed(2)}%`)
+        .join("<br>");
+    });
+  </script>
+</body>
+</html>
+
+<link rel="stylesheet" href="style.css">
